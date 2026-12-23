@@ -1,0 +1,47 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build AirPodsMonitor.exe
+        run: pyinstaller --noconfirm --clean AirPodsMonitor.spec
+
+      - name: Upload AirPodsMonitor.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirPodsMonitor-Windows-x64
+          path: dist/AirPodsMonitor.exe
+          retention-days: 30
+
+      - name: Create GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/AirPodsMonitor.exe --title "AirPods Monitor ${{ github.ref_name }}" --notes "Bản đóng gói độc lập AirPodsMonitor.exe cho Windows 10/11 (không cần cài Python)."
